@@ -1,4 +1,4 @@
-name: Build my-app Multi-Platform
+name: Build sudo-click Multi-Platform
 
 on:
   push:
@@ -33,47 +33,47 @@ jobs:
           pip install pyinstaller
 
       - name: Build executable with PyInstaller
-        run: pyinstaller --noconfirm --onedir --windowed --name my-app app_manager.py
+        run: pyinstaller --noconfirm --onedir --windowed --name sudo-click linux_app_manager.py
 
       - name: Package into .deb (ubuntu22.04_amd64)
         run: |
-          mkdir -p deb_pkg/DEBIAN deb_pkg/opt/my-app deb_pkg/usr/local/bin deb_pkg/usr/share/applications
-          cp -r dist/my-app/* deb_pkg/opt/my-app/
-          ln -s /opt/my-app/my-app deb_pkg/usr/local/bin/my-app
+          mkdir -p deb_pkg/DEBIAN deb_pkg/opt/sudo-click deb_pkg/usr/local/bin deb_pkg/usr/share/applications
+          cp -r dist/sudo-click/* deb_pkg/opt/sudo-click/
+          ln -s /opt/sudo-click/sudo-click deb_pkg/usr/local/bin/sudo-click
 
           cat << 'EOF' > deb_pkg/DEBIAN/control
-          Package: my-app
+          Package: sudo-click
           Version: 1.0.0
           Section: utils
           Priority: optional
           Architecture: amd64
           Maintainer: BuildForge
-          Description: my-app packaged for Ubuntu 22.04 LTS (.deb - Best Compatibility)
+          Description: sudo-click packaged for Ubuntu 22.04 LTS (.deb - Best Compatibility)
           EOF
 
-          cat << 'EOF' > deb_pkg/usr/share/applications/my-app.desktop
+          cat << 'EOF' > deb_pkg/usr/share/applications/sudo-click.desktop
           [Desktop Entry]
-          Name=my-app
-          Exec=/usr/local/bin/my-app
+          Name=sudo-click
+          Exec=/usr/local/bin/sudo-click
           Terminal=false
           Type=Application
           Categories=Utility;
           EOF
 
           chmod 755 deb_pkg/DEBIAN
-          dpkg-deb --build deb_pkg my-app_1.0.0_ubuntu22.04_amd64.deb
+          dpkg-deb --build deb_pkg sudo-click_1.0.0_ubuntu22.04_amd64.deb
 
       - name: Upload Linux .deb Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: my-app-ubuntu22.04_amd64
-          path: my-app_1.0.0_ubuntu22.04_amd64.deb
+          name: sudo-click-ubuntu22.04_amd64
+          path: sudo-click_1.0.0_ubuntu22.04_amd64.deb
 
       - name: Attach Linux .deb to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: my-app_1.0.0_ubuntu22.04_amd64.deb
+          files: sudo-click_1.0.0_ubuntu22.04_amd64.deb
 
   build-linux-debian12-amd64-2:
     name: Build Linux (Debian 12 Bookworm (.deb))
@@ -97,44 +97,108 @@ jobs:
           pip install pyinstaller
 
       - name: Build executable with PyInstaller
-        run: pyinstaller --noconfirm --onedir --windowed --name my-app app_manager.py
+        run: pyinstaller --noconfirm --onedir --windowed --name sudo-click linux_app_manager.py
 
       - name: Package into .deb (debian12_amd64)
         run: |
-          mkdir -p deb_pkg/DEBIAN deb_pkg/opt/my-app deb_pkg/usr/local/bin deb_pkg/usr/share/applications
-          cp -r dist/my-app/* deb_pkg/opt/my-app/
-          ln -s /opt/my-app/my-app deb_pkg/usr/local/bin/my-app
+          mkdir -p deb_pkg/DEBIAN deb_pkg/opt/sudo-click deb_pkg/usr/local/bin deb_pkg/usr/share/applications
+          cp -r dist/sudo-click/* deb_pkg/opt/sudo-click/
+          ln -s /opt/sudo-click/sudo-click deb_pkg/usr/local/bin/sudo-click
 
           cat << 'EOF' > deb_pkg/DEBIAN/control
-          Package: my-app
+          Package: sudo-click
           Version: 1.0.0
           Section: utils
           Priority: optional
           Architecture: amd64
           Maintainer: BuildForge
-          Description: my-app packaged for Debian 12 Bookworm (.deb)
+          Description: sudo-click packaged for Debian 12 Bookworm (.deb)
           EOF
 
-          cat << 'EOF' > deb_pkg/usr/share/applications/my-app.desktop
+          cat << 'EOF' > deb_pkg/usr/share/applications/sudo-click.desktop
           [Desktop Entry]
-          Name=my-app
-          Exec=/usr/local/bin/my-app
+          Name=sudo-click
+          Exec=/usr/local/bin/sudo-click
           Terminal=false
           Type=Application
           Categories=Utility;
           EOF
 
           chmod 755 deb_pkg/DEBIAN
-          dpkg-deb --build deb_pkg my-app_1.0.0_debian12_amd64.deb
+          dpkg-deb --build deb_pkg sudo-click_1.0.0_debian12_amd64.deb
 
       - name: Upload Linux .deb Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: my-app-debian12_amd64
-          path: my-app_1.0.0_debian12_amd64.deb
+          name: sudo-click-debian12_amd64
+          path: sudo-click_1.0.0_debian12_amd64.deb
 
       - name: Attach Linux .deb to Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: my-app_1.0.0_debian12_amd64.deb
+          files: sudo-click_1.0.0_debian12_amd64.deb
+
+  build-linux-ubuntu24-04-amd64-3:
+    name: Build Linux (Ubuntu 24.04 LTS (.deb))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system & Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-xinerama0 libxcb-cursor0 libqt5multimedia5-plugins gstreamer1.0-libav gstreamer1.0-plugins-good
+          python -m pip install --upgrade pip
+          if [ -f "requirements.txt" ]; then pip install -r requirements.txt; fi
+          # No extra inline packages
+          pip install pyinstaller
+
+      - name: Build executable with PyInstaller
+        run: pyinstaller --noconfirm --onedir --windowed --name sudo-click linux_app_manager.py
+
+      - name: Package into .deb (ubuntu24.04_amd64)
+        run: |
+          mkdir -p deb_pkg/DEBIAN deb_pkg/opt/sudo-click deb_pkg/usr/local/bin deb_pkg/usr/share/applications
+          cp -r dist/sudo-click/* deb_pkg/opt/sudo-click/
+          ln -s /opt/sudo-click/sudo-click deb_pkg/usr/local/bin/sudo-click
+
+          cat << 'EOF' > deb_pkg/DEBIAN/control
+          Package: sudo-click
+          Version: 1.0.0
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: BuildForge
+          Description: sudo-click packaged for Ubuntu 24.04 LTS (.deb)
+          EOF
+
+          cat << 'EOF' > deb_pkg/usr/share/applications/sudo-click.desktop
+          [Desktop Entry]
+          Name=sudo-click
+          Exec=/usr/local/bin/sudo-click
+          Terminal=false
+          Type=Application
+          Categories=Utility;
+          EOF
+
+          chmod 755 deb_pkg/DEBIAN
+          dpkg-deb --build deb_pkg sudo-click_1.0.0_ubuntu24.04_amd64.deb
+
+      - name: Upload Linux .deb Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sudo-click-ubuntu24.04_amd64
+          path: sudo-click_1.0.0_ubuntu24.04_amd64.deb
+
+      - name: Attach Linux .deb to Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sudo-click_1.0.0_ubuntu24.04_amd64.deb
