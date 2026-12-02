@@ -1,10 +1,10 @@
 name: Build packages
 
 # Builds sudo-click once, then wraps it as:
-#   .deb       -> Debian, Ubuntu, Linux Mint, Pop!_OS
-#   .rpm       -> Fedora, RHEL / Rocky / Alma, openSUSE
+#   .deb         -> Debian, Ubuntu, Linux Mint, Pop!_OS
+#   .rpm         -> Fedora, RHEL / Rocky / Alma, openSUSE
 #   .pkg.tar.zst -> Arch Linux, Manjaro, EndeavourOS
-#   .AppImage  -> any other distribution
+#   .AppImage    -> any other distribution
 #
 # Trigger: push a tag such as v2.1.0 (a GitHub Release is created automatically),
 # or run it by hand from the Actions tab (artifacts only, no release).
@@ -36,19 +36,21 @@ jobs:
         run: |
           VERSION="$(grep -oP '^VERSION = "\K[^"]+' "$ENTRY")"
           test -n "$VERSION"
+          PKG_VERSION="${VERSION//-/_}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Building $APP $VERSION"
+          echo "PKG_VERSION=$PKG_VERSION" >> "$GITHUB_ENV"
+          echo "Building $APP $VERSION (package version: $PKG_VERSION)"
 
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ruby ruby-dev build-essential rpm zstd libarchive-tools imagemagick squashfs-tools
+          sudo apt-get install -y ruby ruby-dev build-essential rpm zstd libarchive-tools imagemagick squashfs-tools wget
           sudo gem install --no-document fpm
 
       - name: Build the executable (flet pack)
         run: |
           python -m py_compile "$ENTRY"
-          pip install flet pyinstaller
+          pip install --upgrade pip flet pyinstaller
           flet pack "$ENTRY" --name "$APP" --icon assets/icon.png --add-data "assets:assets" --yes
           ls -la dist
 
@@ -57,18 +59,22 @@ jobs:
           set -e
           ROOT="$PWD/pkgroot"
           mkdir -p "$ROOT/opt/$APP" "$ROOT/usr/bin" "$ROOT/usr/share/applications" out
+
           if [ -d "dist/$APP" ]; then
             cp -a "dist/$APP/." "$ROOT/opt/$APP/"
           else
             cp "dist/$APP" "$ROOT/opt/$APP/$APP"
           fi
+
           chmod 755 "$ROOT/opt/$APP/$APP"
           ln -s "/opt/$APP/$APP" "$ROOT/usr/bin/$APP"
+
           for s in 64 128 256 512; do
             mkdir -p "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps"
             convert assets/icon.png -resize "${s}x${s}" "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/$APP.png"
           done
-          cat > "$ROOT/usr/share/applications/$APP.desktop" <<DESKTOP
+
+          cat <<DESKTOP > "$ROOT/usr/share/applications/$APP.desktop"
           [Desktop Entry]
           Type=Application
           Name=sudo-click
@@ -81,18 +87,21 @@ jobs:
           Keywords=apt;dnf;pacman;zypper;flatpak;snap;terminal;
           StartupNotify=true
           DESKTOP
-          sed -i 's/^ *//' "$ROOT/usr/share/applications/$APP.desktop"
-          cat > post.sh <<'POST'
+          sed -i 's/^[[:space:]]*//' "$ROOT/usr/share/applications/$APP.desktop"
+
+          cat <<'POST' > post.sh
           #!/bin/sh
           gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
           update-desktop-database -q /usr/share/applications 2>/dev/null || true
           exit 0
           POST
-          sed -i 's/^ *//' post.sh
+          sed -i 's/^[[:space:]]*//' post.sh
+          chmod 755 post.sh
+          chmod -R a+rX "$ROOT"
 
       - name: Build .deb (Debian, Ubuntu, Mint, Pop!_OS)
         run: |
-          fpm -s dir -t deb -n "$APP" -v "$VERSION" -a amd64 \
+          fpm -s dir -t deb -n "$APP" -v "$PKG_VERSION" -a amd64 \
             --description "Uninstall apps and run common terminal commands with one click" \
             --url "https://github.com/${{ github.repository }}" --license MIT \
             --maintainer "${{ github.repository_owner }}" \
@@ -103,25 +112,25 @@ jobs:
 
       - name: Build .rpm (Fedora, RHEL family, openSUSE)
         run: |
-          fpm -s dir -t rpm -n "$APP" -v "$VERSION" -a x86_64 \
+          fpm -s dir -t rpm -n "$APP" -v "$PKG_VERSION" -a x86_64 \
             --description "Uninstall apps and run common terminal commands with one click" \
             --url "https://github.com/${{ github.repository }}" --license MIT \
             --maintainer "${{ github.repository_owner }}" \
             --depends "libgtk-3.so.0()(64bit)" \
             --rpm-digest sha256 --rpm-compression xz \
             --after-install post.sh --after-remove post.sh \
-            --package "out/${APP}-${VERSION}-1.x86_64.rpm" -C pkgroot .
+            --package "out/${APP}-${PKG_VERSION}-1.x86_64.rpm" -C pkgroot .
 
       - name: Build .pkg.tar.zst (Arch, Manjaro, EndeavourOS)
         run: |
-          fpm -s dir -t pacman -n "$APP" -v "$VERSION" -a x86_64 \
+          fpm -s dir -t pacman -n "$APP" -v "$PKG_VERSION" -a x86_64 \
             --description "Uninstall apps and run common terminal commands with one click" \
             --url "https://github.com/${{ github.repository }}" --license MIT \
             --maintainer "${{ github.repository_owner }}" \
             --depends gtk3 \
             --pacman-compression zstd \
             --after-install post.sh --after-remove post.sh \
-            --package "out/${APP}-${VERSION}-1-x86_64.pkg.tar.zst" -C pkgroot .
+            --package "out/${APP}-${PKG_VERSION}-1-x86_64.pkg.tar.zst" -C pkgroot .
 
       - name: Build AppImage (any distribution)
         run: |
@@ -131,13 +140,15 @@ jobs:
           cp -a "pkgroot/opt/$APP" "$APPDIR/app"
           cp "pkgroot/usr/share/applications/$APP.desktop" "$APPDIR/$APP.desktop"
           cp assets/icon.png "$APPDIR/$APP.png"
-          cat > "$APPDIR/AppRun" <<'RUN'
+
+          cat <<'RUN' > "$APPDIR/AppRun"
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
           exec "$HERE/app/sudo-click" "$@"
           RUN
-          sed -i 's/^ *//' "$APPDIR/AppRun"
+          sed -i 's/^[[:space:]]*//' "$APPDIR/AppRun"
           chmod +x "$APPDIR/AppRun"
+
           wget -q -O appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$APPDIR" "out/${APP}-${VERSION}-x86_64.AppImage"
