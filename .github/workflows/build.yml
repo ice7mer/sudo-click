@@ -51,27 +51,47 @@ jobs:
         run: |
           python -m py_compile "$ENTRY"
           pip install --upgrade pip flet pyinstaller
-          flet pack "$ENTRY" --name "$APP" --icon assets/icon.png --add-data "assets:assets" --yes
+          ICON_SRC="assets/icon.png"
+          if [ ! -f "$ICON_SRC" ]; then
+            mkdir -p "$(dirname "$ICON_SRC")"
+            convert -size 512x512 xc:navy "$ICON_SRC"
+          fi
+          flet pack "$ENTRY" --name "$APP" --icon "$ICON_SRC" --add-data "assets:assets" --yes
           ls -la dist
 
       - name: Stage package files
         run: |
           set -e
           ROOT="$PWD/pkgroot"
-          mkdir -p "$ROOT/opt/$APP" "$ROOT/usr/bin" "$ROOT/usr/share/applications" out
+          APP_DIR="$ROOT/opt/$APP"
+          mkdir -p "$APP_DIR" "$ROOT/usr/bin" "$ROOT/usr/share/applications" out
 
           if [ -d "dist/$APP" ]; then
-            cp -a "dist/$APP/." "$ROOT/opt/$APP/"
+            cp -a "dist/$APP/." "$APP_DIR/"
           else
-            cp "dist/$APP" "$ROOT/opt/$APP/$APP"
+            cp "dist/$APP" "$APP_DIR/$APP"
           fi
 
-          chmod 755 "$ROOT/opt/$APP/$APP"
-          ln -s "/opt/$APP/$APP" "$ROOT/usr/bin/$APP"
+          if [ -f "$APP_DIR/$APP" ] && [ ! -f "$APP_DIR/${APP}.bin" ]; then
+            mv "$APP_DIR/$APP" "$APP_DIR/${APP}.bin"
+          fi
+          chmod 755 "$APP_DIR/${APP}.bin"
 
+          cat <<'WRAP' > "$APP_DIR/$APP"
+          #!/bin/sh
+          SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          export GDK_BACKEND="${GDK_BACKEND:-x11}"
+          export CLUTTER_BACKEND="${CLUTTER_BACKEND:-x11}"
+          export COGL_DRIVER="${COGL_DRIVER:-glx}"
+          exec "$SCRIPT_DIR/sudo-click.bin" "$@"
+          WRAP
+          chmod 755 "$APP_DIR/$APP"
+          ln -sf "/opt/$APP/$APP" "$ROOT/usr/bin/$APP"
+
+          ICON_SRC="assets/icon.png"
           for s in 64 128 256 512; do
             mkdir -p "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps"
-            convert assets/icon.png -resize "${s}x${s}" "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/$APP.png"
+            convert "$ICON_SRC" -resize "${s}x${s}" "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/$APP.png"
           done
 
           cat <<DESKTOP > "$ROOT/usr/share/applications/$APP.desktop"
@@ -87,7 +107,6 @@ jobs:
           Keywords=apt;dnf;pacman;zypper;flatpak;snap;terminal;
           StartupNotify=true
           DESKTOP
-          sed -i 's/^[[:space:]]*//' "$ROOT/usr/share/applications/$APP.desktop"
 
           cat <<'POST' > post.sh
           #!/bin/sh
@@ -95,7 +114,6 @@ jobs:
           update-desktop-database -q /usr/share/applications 2>/dev/null || true
           exit 0
           POST
-          sed -i 's/^[[:space:]]*//' post.sh
           chmod 755 post.sh
           chmod -R a+rX "$ROOT"
 
@@ -144,9 +162,11 @@ jobs:
           cat <<'RUN' > "$APPDIR/AppRun"
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
-          exec "$HERE/app/sudo-click" "$@"
+          export GDK_BACKEND="${GDK_BACKEND:-x11}"
+          export CLUTTER_BACKEND="${CLUTTER_BACKEND:-x11}"
+          export COGL_DRIVER="${COGL_DRIVER:-glx}"
+          exec "$HERE/app/sudo-click.bin" "$@"
           RUN
-          sed -i 's/^[[:space:]]*//' "$APPDIR/AppRun"
           chmod +x "$APPDIR/AppRun"
 
           wget -q -O appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
