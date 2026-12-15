@@ -192,7 +192,7 @@ CAT_ICONS = {"c_user": ft.Icons.STAR, "c_pkgs": ft.Icons.INVENTORY_2, "c_univ": 
 S = {}            # app state
 PG = None         # flet page
 RL = threading.Lock()
-AUTHOR = "ice7mer"
+AUTHOR = "icemer"
 VERSION = "2.1.0"
 
 # ───────────────────────────── helpers ─────────────────────────────
@@ -785,17 +785,22 @@ def main(page: ft.Page):
     page.window.width, page.window.height = 900, 720
     try:
         conf = json.loads(read(CONF) or "{}")
-    except ValueError:
+        if not isinstance(conf, dict):
+            conf = {}
+    except (ValueError, TypeError):
         conf = {}
     sys_lang = os.environ.get("LANG", "en")[:2]
-    custom = [dict(name=str(u["name"]), cmd=str(u["cmd"])) for u in conf.get("custom", [])
+    saved_custom = conf.get("custom", [])
+    if not isinstance(saved_custom, list):
+        saved_custom = []
+    custom = [dict(name=str(u["name"]), cmd=str(u["cmd"])) for u in saved_custom
               if isinstance(u, dict) and u.get("name") and u.get("cmd")]
     S.update(lang=conf.get("lang") if conf.get("lang") in CODES else (sys_lang if sys_lang in CODES else "en"),
              theme=conf.get("theme") if conf.get("theme") in THEMES else "system",
              accent=conf.get("accent") if conf.get("accent") in ACCENTS else ACCENTS[0],
              custom=custom, screen="settings", welcome=True, msg="", confirm=None, danger=None,
              q_apps="", q_cmds="", show_all=False, add_open=False, status=None, apps=None, info=[])
-    if conf.get("lang") in CODES and conf.get("distro") in DISTRO_PM:
+    if conf.get("distro") in DISTRO_PM:
         S.update(distro=conf["distro"], pm=DISTRO_PM[conf["distro"]])
         start_main()
     else:
@@ -804,4 +809,5 @@ def main(page: ft.Page):
         render()
 
 if __name__ == "__main__":
-    ft.run(main, assets_dir=res("assets"))
+    assets_dir = res("assets")
+    ft.run(main, assets_dir=assets_dir if os.path.isdir(assets_dir) else None)
