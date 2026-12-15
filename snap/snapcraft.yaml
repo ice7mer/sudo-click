@@ -1,0 +1,29 @@
+name: sudo-click
+base: core24
+version: '2.1.0'
+summary: Launch commands and apps in a terminal from clickable buttons
+description: |
+  sudo-click is a small desktop app for Linux that shows installed apps and
+  frequently used system commands. Clicking a button opens a terminal and runs
+  the command for your distribution so you can enter your sudo password there.
+
+grade: stable
+confinement: devmode # استخدم devmode أثناء الاختبار، أو classic إذا تطلّب وصولاً كاملاً للنظام (يتطلب مراجعة المتجر)
+
+apps:
+  sudo-click:
+    command: bin/sudo-click
+    extensions: [gnome] # مفيد إذا كان التطبيق يستخدم GTK/GNOME
+    plugs:
+      - home
+      - network
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+
+parts:
+  sudo-click:
+    plugin: python
+    source: .
+      sudo-click: bin/sudo-click
